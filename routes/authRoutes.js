@@ -15,14 +15,14 @@ const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
 const adminEmails = () =>
   (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
 
-// Listed in ADMIN_EMAILS, or the very first account ever created, becomes admin.
+// Listed in ADMIN_EMAILS, or the very first account ever created, becomes admin. Otherwise student.
 async function roleFor(email) {
   if (adminEmails().includes(email)) return 'admin';
-  return (await User.countDocuments()) === 0 ? 'admin' : 'user';
+  return (await User.countDocuments()) === 0 ? 'admin' : 'student';
 }
 
 const signToken = user =>
-  jwt.sign({ userId: user._id, email: user.email }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  jwt.sign({ userId: user._id, email: user.email, role: user.role }, process.env.JWT_SECRET, { expiresIn: '1h' });
 
 const publicUser = user => ({ id: user._id, name: user.name, email: user.email, role: user.role });
 
@@ -38,7 +38,6 @@ router.get('/me', auth, (req, res) => res.json(req.user));
 router.post('/register', limiter, async (req, res) => {
   try {
     const { name, email, password } = req.body || {};
-    // typeof checks also block NoSQL-injection payloads like {"email": {"$ne": null}}
     if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ message: 'Name, email and password are required.' });
     }
@@ -51,11 +50,13 @@ router.post('/register', limiter, async (req, res) => {
       return res.status(409).json({ message: 'User already exists' });
     }
 
+    const assignedRole = await roleFor(cleanEmail);
+
     const user = await User.create({
       name: name.trim(),
       email: cleanEmail,
       password: await bcrypt.hash(password, 10),
-      role: await roleFor(cleanEmail)
+      role: assignedRole
     });
 
     res.status(201).json({ token: signToken(user), user: publicUser(user) });
@@ -97,7 +98,6 @@ router.post('/google', limiter, async (req, res) => {
     const ticket = await googleClient.verifyIdToken({ idToken, audience: process.env.GOOGLE_CLIENT_ID });
     const { name, email, sub: googleId, email_verified } = ticket.getPayload();
 
-    // Never link/create an account from an unverified email address
     if (!email || !email_verified) {
       return res.status(401).json({ message: 'Your Google email address is not verified.' });
     }
