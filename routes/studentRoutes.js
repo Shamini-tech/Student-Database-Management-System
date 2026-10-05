@@ -5,8 +5,9 @@ const auth = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-// Every student route needs a valid login AND the admin role
-router.use(auth, auth.requireAdmin);
+// CHANGED: Instead of forcing admin for everything globally, 
+// we only enforce standard authentication globally using `auth`.
+router.use(auth);
 
 const TEXT_FIELDS = [
   'studentID', 'firstname', 'surname', 'address', 'gender', 'dob', 'mobile', 'email',
@@ -62,7 +63,7 @@ function checkId(req, res, next) {
   next();
 }
 
-// List all students (newest first)
+// List all students (newest first) - Accessible by any logged-in user
 router.get('/', async (req, res) => {
   try {
     res.json(await Student.find().sort({ createdAt: -1 }));
@@ -71,7 +72,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Add a student
+// Add a student - Accessible by any logged-in user
 router.post('/', async (req, res) => {
   try {
     const student = new Student(pickStudent(req.body));
@@ -82,21 +83,21 @@ router.post('/', async (req, res) => {
   }
 });
 
-// Update a student
+// Update a student - Accessible by any logged-in user
 router.put('/:id', checkId, async (req, res) => {
   try {
     const student = await Student.findById(req.params.id);
     if (!student) return res.status(404).json({ message: 'Student not found.' });
 
     student.set(pickStudent(req.body));
-    await student.save();           // runs validation + recalculates totals
+    await student.save();          // runs validation + recalculates totals
     res.json(student);
   } catch (err) {
     handleError(res, err);
   }
 });
 
-// Delete a student
+// Delete a student - Accessible by any logged-in user
 router.delete('/:id', checkId, async (req, res) => {
   try {
     const deleted = await Student.findByIdAndDelete(req.params.id);
