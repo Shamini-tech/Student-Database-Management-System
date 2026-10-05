@@ -43,8 +43,6 @@
   </div>
 
   <script>
-    // Already logged in? Go straight to the dashboard (it re-checks the token and
-    // sends you back here if it has expired).
     if (localStorage.getItem('token')) location.replace('/index.html');
 
     let isRegister = false;
@@ -102,7 +100,7 @@
       }
     });
 
-    // ---- Google sign-in (optional) ----
+    // ---- Google sign-in ----
     async function handleGoogleResponse(response) {
       showError('');
       try {
@@ -117,7 +115,7 @@
     (async function initGoogle() {
       let clientId = null;
       try { clientId = (await (await fetch('/api/auth/config')).json()).googleClientId; } catch { /* ignore */ }
-      if (!clientId) return;               // not configured -> keep the Google button hidden
+      if (!clientId) return;
 
       let tries = 0;
       const timer = setInterval(() => {
@@ -127,7 +125,7 @@
           google.accounts.id.renderButton($('google-btn'), { type: 'standard', width: 280 });
           $('google-section').style.display = 'block';
         } else if (++tries > 50) {
-          clearInterval(timer);            // Google script never loaded (offline / blocked)
+          clearInterval(timer);
         }
       }, 100);
     })();
