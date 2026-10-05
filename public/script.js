@@ -1,202 +1,262 @@
-// ==========================================
-// 1. AUTHENTICATION & API HELPERS
-// ==========================================
+(() => {
+  'use strict';
 
-// Redirect to login if token is missing
-const token = localStorage.getItem('token');
-if (!token) {
-  window.location.href = '/login.html';
-}
+  // ---- Auth guard -------------------------------------------------------
+  const token = localStorage.getItem('token');
+  if (!token) { location.replace('/login.html'); return; }
 
-// Helper function to handle fetch calls with JWT authorization header
-async function fetchWithAuth(url, options = {}) {
-  options.headers = {
-    'Content-Type': 'application/json',
-    ...options.headers,
-    'Authorization': `Bearer ${localStorage.getItem('token')}`
-  };
+  const $ = id => document.getElementById(id);
 
-  const response = await fetch(url, options);
-
-  // If token is invalid or expired, clear storage and redirect to login
-  if (response.status === 401 || response.status === 403) {
+  function logout() {
     localStorage.removeItem('token');
-    window.location.href = '/login.html';
+    location.replace('/login.html');
   }
 
-  return response;
-}
-
-// Logout helper
-function logout() {
-  localStorage.removeItem('token');
-  window.location.href = '/login.html';
-}
-
-// ==========================================
-// 2. DOM LOAD & INITIALIZATION
-// ==========================================
-
-document.addEventListener('DOMContentLoaded', () => {
-  fetchStudents();
-
-  // Attach event listeners to mark inputs to auto-calculate scores
-  const markInputs = document.querySelectorAll('.mark-input');
-  markInputs.forEach(input => {
-    input.addEventListener('input', calculateResults);
-  });
-
-  // Attach form submission listener
-  const studentForm = document.getElementById('student-form');
-  if (studentForm) {
-    studentForm.addEventListener('submit', handleFormSubmit);
-  }
-});
-
-// ==========================================
-// 3. AUTO-CALCULATE SCORES & GRADES
-// ==========================================
-
-function calculateResults() {
-  const markInputs = document.querySelectorAll('.mark-input');
-  let total = 0;
-  let count = 0;
-
-  markInputs.forEach(input => {
-    const val = parseFloat(input.value);
-    if (!isNaN(val)) {
-      total += val;
-      count++;
-    }
-  });
-
-  const average = count > 0 ? (total / count).toFixed(2) : 0;
-
-  // Set total and average in DOM
-  const totalScoreElem = document.getElementById('totalScore');
-  const averageElem = document.getElementById('average');
-  const rankingElem = document.getElementById('ranking');
-
-  if (totalScoreElem) totalScoreElem.value = total;
-  if (averageElem) averageElem.value = average;
-
-  // Calculate Ranking/Class based on Average
-  if (rankingElem) {
-    if (average >= 70) rankingElem.value = '1st Class';
-    else if (average >= 60) rankingElem.value = '2nd Class Upper';
-    else if (average >= 50) rankingElem.value = '2nd Class Lower';
-    else if (average >= 40) rankingElem.value = 'Pass';
-    else rankingElem.value = 'Fail';
-  }
-}
-
-// ==========================================
-// 4. API CALLS (CRUD OPERATIONS)
-// ==========================================
-
-// Fetch all students
-async function fetchStudents() {
-  try {
-    const res = await fetchWithAuth('/api/students');
-    if (!res.ok) throw new Error('Failed to fetch students');
-    
-    const students = await res.json();
-    renderStudentList(students);
-  } catch (err) {
-    console.error('Error fetching students:', err);
-  }
-}
-
-// Render students list into UI table/list
-function renderStudentList(students) {
-  const listContainer = document.getElementById('student-list');
-  if (!listContainer) return;
-
-  listContainer.innerHTML = '';
-
-  students.forEach(student => {
-    const row = document.createElement('tr');
-    row.innerHTML = `
-      <td>${student.studentID || ''}</td>
-      <td>${student.firstname || ''} ${student.surname || ''}</td>
-      <td>${student.course || ''}</td>
-      <td>${student.average || 0}</td>
-      <td>${student.ranking || ''}</td>
-      <td>
-        <button onclick="editStudent('${student._id}')">Edit</button>
-        <button onclick="deleteStudent('${student._id}')">Delete</button>
-      </td>
-    `;
-    listContainer.appendChild(row);
-  });
-}
-
-// Submit / Add New Student
-async function handleFormSubmit(e) {
-  e.preventDefault();
-
-  const formData = {
-    studentID: document.getElementById('studentID')?.value,
-    firstname: document.getElementById('firstname')?.value,
-    surname: document.getElementById('surname')?.value,
-    address: document.getElementById('address')?.value,
-    gender: document.getElementById('gender')?.value,
-    dob: document.getElementById('dob')?.value,
-    mobile: document.getElementById('mobile')?.value,
-    email: document.getElementById('email')?.value,
-    course: document.getElementById('course')?.value,
-    courseCode: document.getElementById('courseCode')?.value,
-    faculty: document.getElementById('faculty')?.value,
-    deanOfFaculty: document.getElementById('deanOfFaculty')?.value,
-    programLeader: document.getElementById('programLeader')?.value,
-    courseTutor: document.getElementById('courseTutor')?.value,
-    totalScore: parseFloat(document.getElementById('totalScore')?.value) || 0,
-    average: parseFloat(document.getElementById('average')?.value) || 0,
-    ranking: document.getElementById('ranking')?.value
-  };
-
-  try {
-    const res = await fetchWithAuth('/api/students', {
-      method: 'POST',
-      body: JSON.stringify(formData)
+  // ---- API helper -------------------------------------------------------
+  async function api(path, options = {}) {
+    const res = await fetch('/api' + path, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...(options.headers || {})
+      }
     });
 
-    if (res.ok) {
-      alert('Student record saved successfully!');
+    let data = null;
+    try { data = await res.json(); } catch { /* non-JSON response */ }
+
+    if (res.status === 401) { logout(); throw new Error('Session expired. Please log in again.'); }
+    if (!res.ok) throw new Error((data && data.message) || `Request failed (${res.status})`);
+    return data;
+  }
+
+  // ---- UI helpers -------------------------------------------------------
+  let messageTimer;
+  function showMessage(text, type = 'success', sticky = false) {
+    const box = $('message');
+    box.textContent = text;
+    box.className = `message ${type}`;
+    box.hidden = false;
+    clearTimeout(messageTimer);
+    if (!sticky) messageTimer = setTimeout(() => { box.hidden = true; }, 4000);
+  }
+
+  const TEXT_FIELDS = [
+    'studentID', 'firstname', 'surname', 'address', 'gender', 'dob', 'mobile', 'email',
+    'course', 'courseCode', 'faculty', 'deanOfFaculty', 'programLeader', 'courseTutor'
+  ];
+  const subjectInputs = () => [...document.querySelectorAll('.subject-score')];
+
+  // ---- Totals (same thresholds as utils/grading.js; the server's value is what gets saved) ----
+  function rankingFor(avg) {
+    if (avg >= 70) return 'First Class';
+    if (avg >= 60) return 'Second Class Upper';
+    if (avg >= 50) return 'Second Class Lower';
+    if (avg >= 40) return 'Third Class';
+    return 'Fail';
+  }
+
+  function readSubjects() {
+    return subjectInputs()
+      .filter(input => input.value !== '')
+      .map(input => ({ name: input.dataset.name, score: Number(input.value) }));
+  }
+
+  function calculateTotals() {
+    const subjects = readSubjects();
+    if (subjects.length === 0) {
+      $('displayTotal').value = '';
+      $('displayAvg').value = '';
+      $('displayRanking').value = '';
+      return;
+    }
+    const total = subjects.reduce((sum, s) => sum + s.score, 0);
+    const avg = Math.round((total / subjects.length) * 100) / 100;
+    $('displayTotal').value = total;
+    $('displayAvg').value = avg + '%';
+    $('displayRanking').value = rankingFor(avg);
+  }
+
+  // ---- Form <-> data ----------------------------------------------------
+  const yes = id => $(id).value === 'Yes';
+  const yesNo = flag => (flag ? 'Yes' : 'No');
+
+  function collectForm() {
+    const data = {};
+    TEXT_FIELDS.forEach(id => { data[id] = $(id).value.trim(); });
+
+    data.guardian = {
+      relation: $('guardianRelation').value,
+      firstname: $('guardianFirstname').value.trim(),
+      surname: $('guardianSurname').value.trim(),
+      address: $('guardianAddress').value.trim(),
+      mobile: $('guardianMobile').value.trim(),
+      email: $('guardianEmail').value.trim()
+    };
+    data.status = {
+      home: yes('statusHome'),
+      oversea: yes('statusOversea'),
+      accommodation: yes('statusAccom'),
+      exchange: yes('statusExchange'),
+      scholarship: yes('statusScholarship')
+    };
+    data.subjects = readSubjects();
+    return data;
+  }
+
+  function resetForm() {
+    $('studentForm').reset();
+    $('recordMongoId').value = '';
+    $('btnSave').textContent = 'AddNew / Save';
+    calculateTotals();
+  }
+
+  function fillForm(student) {
+    TEXT_FIELDS.forEach(id => { $(id).value = student[id] ?? ''; });
+
+    const g = student.guardian || {};
+    $('guardianRelation').value = g.relation || 'Father';
+    $('guardianFirstname').value = g.firstname || '';
+    $('guardianSurname').value = g.surname || '';
+    $('guardianAddress').value = g.address || '';
+    $('guardianMobile').value = g.mobile || '';
+    $('guardianEmail').value = g.email || '';
+
+    const st = student.status || {};
+    $('statusHome').value = yesNo(st.home ?? true);
+    $('statusOversea').value = yesNo(st.oversea ?? false);
+    $('statusAccom').value = yesNo(st.accommodation ?? true);
+    $('statusExchange').value = yesNo(st.exchange ?? false);
+    $('statusScholarship').value = yesNo(st.scholarship ?? true);
+
+    const scores = new Map((student.subjects || []).map(s => [s.name, s.score]));
+    subjectInputs().forEach(input => {
+      input.value = scores.has(input.dataset.name) ? scores.get(input.dataset.name) : '';
+    });
+
+    $('recordMongoId').value = student._id;
+    $('btnSave').textContent = 'Update Student';
+    calculateTotals();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ---- Records table ----------------------------------------------------
+  let students = [];
+
+  function cell(text) {
+    const td = document.createElement('td');
+    td.textContent = text;   // textContent (not innerHTML) so stored names can't inject HTML
+    return td;
+  }
+
+  function renderTable() {
+    const body = $('recordsTableBody');
+    body.replaceChildren();
+
+    if (students.length === 0) {
+      const tr = document.createElement('tr');
+      const td = cell('No student records yet.');
+      td.colSpan = 7;
+      td.className = 'empty-row';
+      tr.appendChild(td);
+      body.appendChild(tr);
+      return;
+    }
+
+    students.forEach(s => {
+      const tr = document.createElement('tr');
+      tr.append(
+        cell(s.studentID),
+        cell(`${s.firstname} ${s.surname}`),
+        cell(s.course || '-'),
+        cell(s.totalScore),
+        cell(`${s.average}%`),
+        cell(s.ranking)
+      );
+
+      const actions = document.createElement('td');
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn-edit';
+      edit.textContent = 'Edit';
+      edit.addEventListener('click', () => fillForm(s));
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn-danger';
+      del.textContent = 'Delete';
+      del.addEventListener('click', () => deleteStudent(s));
+
+      actions.append(edit, del);
+      tr.appendChild(actions);
+      body.appendChild(tr);
+    });
+  }
+
+  async function loadStudents() {
+    try {
+      students = await api('/students');
+      renderTable();
+    } catch (err) {
+      showMessage(err.message, 'error', true);
+    }
+  }
+
+  async function deleteStudent(s) {
+    if (!confirm(`Delete ${s.firstname} ${s.surname} (${s.studentID})? This cannot be undone.`)) return;
+    try {
+      await api(`/students/${s._id}`, { method: 'DELETE' });
+      if ($('recordMongoId').value === s._id) resetForm();
+      showMessage('Student deleted.');
+      await loadStudents();
+    } catch (err) {
+      showMessage(err.message, 'error');
+    }
+  }
+
+  // ---- Events -----------------------------------------------------------
+  $('studentForm').addEventListener('submit', async e => {
+    e.preventDefault();
+
+    const id = $('recordMongoId').value;
+    const saveBtn = $('btnSave');
+    saveBtn.disabled = true;
+
+    try {
+      await api(id ? `/students/${id}` : '/students', {
+        method: id ? 'PUT' : 'POST',
+        body: JSON.stringify(collectForm())
+      });
+      showMessage(id ? 'Student updated successfully.' : 'Student saved successfully.');
       resetForm();
-      fetchStudents();
-    } else {
-      const errorData = await res.json();
-      alert(`Error saving record: ${errorData.message || 'Server error'}`);
+      await loadStudents();
+    } catch (err) {
+      showMessage(err.message, 'error');
+    } finally {
+      saveBtn.disabled = false;
     }
-  } catch (err) {
-    console.error('Save error:', err);
-    alert('Failed to connect to the server.');
-  }
-}
+  });
 
-// Delete Student Record
-async function deleteStudent(id) {
-  if (!confirm('Are you sure you want to delete this student?')) return;
+  $('btnReset').addEventListener('click', resetForm);
+  $('btnCalculate').addEventListener('click', calculateTotals);
+  $('btnLogout').addEventListener('click', logout);
+  subjectInputs().forEach(input => input.addEventListener('input', calculateTotals));
 
-  try {
-    const res = await fetchWithAuth(`/api/students/${id}`, {
-      method: 'DELETE'
-    });
+  // ---- Start-up: confirm the token is still valid, then load data -----------
+  (async () => {
+    try {
+      const me = await api('/auth/me');
+      $('userName').textContent = me.name;
 
-    if (res.ok) {
-      alert('Student record deleted successfully.');
-      fetchStudents();
-    } else {
-      alert('Failed to delete student.');
+      if (me.role !== 'admin') {
+        showMessage('Your account is not authorised to manage student records. Ask an administrator to grant access.', 'error', true);
+        $('studentForm').querySelectorAll('input, select, button').forEach(el => { el.disabled = true; });
+        return;
+      }
+      await loadStudents();
+    } catch (err) {
+      showMessage(err.message, 'error', true);
     }
-  } catch (err) {
-    console.error('Delete error:', err);
-  }
-}
-
-// Reset Form Controls
-function resetForm() {
-  const form = document.getElementById('student-form');
-  if (form) form.reset();
-}
+  })();
+})();

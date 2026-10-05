@@ -1,35 +1,69 @@
-# Student Database Management System
+# Student Database Management System (EduPulse)
 
-A web-based full-stack application designed to manage student records, user authentication, and administrative controls efficiently.
-
----
+A full-stack web app for managing student records with login, built with Node.js, Express and MongoDB.
 
 ## Features
 
-- **User Authentication:** Secure login and registration system with middleware protection.
-- **Student Record Management:** Add, view, update, and delete student records (CRUD operations).
-- **RESTful API Routes:** Clean separation of concerns with modular route handling for authentication and student management.
-- **Responsive Dashboard:** Simple and intuitive front-end interface built with standard HTML/CSS and JavaScript.
+- Email/password registration and login (bcrypt + JWT), optional Google sign-in
+- Role-based access: only **admins** can view or change student records
+- Add, view, edit and delete students (full CRUD)
+- 8 subject marks per student; total, average and ranking are calculated on the server
+- Plain HTML/CSS/JavaScript frontend served by Express
 
----
+## Setup
 
-## Tech Stack
+```bash
+npm install
+cp .env.example .env     # then fill in the values (see below)
+npm start                # or: npm run dev   (auto-restarts on changes)
+```
 
-- **Backend:** Node.js, Express.js
-- **Database:** MongoDB / Mongoose (or SQL equivalent)
-- **Frontend:** HTML5, CSS3, JavaScript (Fetch API)
-- **Authentication:** Middleware-based session/token validation
+Open http://localhost:5000 - you land on the login page.
 
----
+### `.env` values
 
-## Directory Structure
+| Variable | Required | Purpose |
+|---|---|---|
+| `MONGO_URI` | yes | MongoDB connection string (local or Atlas) |
+| `JWT_SECRET` | yes | 32+ random characters; the server won't start without it |
+| `PORT` | no | Defaults to 5000 |
+| `ADMIN_EMAILS` | no | Comma-separated emails that are always admins |
+| `GOOGLE_CLIENT_ID` | no | Turns on the Google sign-in button |
+| `CORS_ORIGIN` | no | Only if a frontend on another origin calls the API |
+
+### Who is an admin?
+
+The first account ever registered becomes an admin automatically, as does any email listed in `ADMIN_EMAILS`.
+Everyone else can sign in but sees a "not authorised" message on the dashboard.
+
+## Grading
+
+Average = total of entered marks / number of marks entered. Ranking by average:
+70+ First Class, 60+ Second Class Upper, 50+ Second Class Lower, 40+ Third Class, otherwise Fail.
+Change the thresholds in `utils/grading.js` (and the matching `rankingFor` in `public/script.js`).
+
+## API
+
+All `/api/students` routes need `Authorization: Bearer <token>` from an admin account.
+
+| Method | Route | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Create account |
+| POST | `/api/auth/login` | Log in |
+| POST | `/api/auth/google` | Google sign-in |
+| GET | `/api/auth/me` | Current user |
+| GET | `/api/students` | List students |
+| POST | `/api/students` | Add a student |
+| PUT | `/api/students/:id` | Update a student |
+| DELETE | `/api/students/:id` | Delete a student |
+
+## Project structure
 
 ```text
-Student Database Management System/
-├── middleware/         # Custom authentication & request validation middleware
-├── models/             # Database schemas (User.js, Student models)
-├── public/             # Static frontend files (script.js, login.html, etc.)
-├── routes/             # API endpoints (authRoutes.js, studentRoutes.js)
-├── .gitignore          # Files excluded from version control
-├── package.json        # Dependencies and project scripts
-└── server.js           # Main application entry point
+middleware/   authMiddleware.js (JWT + roles), rateLimit.js
+models/       User.js, Student.js
+public/       login.html, index.html, script.js, style.css
+routes/       authRoutes.js, studentRoutes.js
+utils/        grading.js
+server.js     app entry point
+```

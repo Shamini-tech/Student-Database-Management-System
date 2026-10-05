@@ -192,3 +192,26 @@ body {
   background: #f1f5f9;
   color: #0f4c81;
 }
+/* ---- Added: header user area, banner messages, table buttons ---- */
+.app-header { position: relative; }
+.header-user {
+  position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center; gap: 10px; font-size: 0.9rem;
+}
+.btn-logout {
+  background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.5);
+  padding: 5px 12px; border-radius: 4px; cursor: pointer;
+}
+.btn-logout:hover { background: rgba(255,255,255,0.3); }
+
+.message { padding: 10px 14px; border-radius: 4px; margin-bottom: 12px; font-size: 0.9rem; }
+.message.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+.message.error   { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+.message[hidden] { display: none; }
+
+.empty-row { text-align: center; color: #777; font-style: italic; }
+
+@media (max-width: 900px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .header-user { position: static; transform: none; justify-content: center; margin-top: 6px; }
+}

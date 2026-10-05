@@ -1,20 +1,24 @@
 const mongoose = require('mongoose');
+const { summarize } = require('../utils/grading');
 
-// Define the schema for student records
+const subjectSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  score: { type: Number, required: true, min: [0, 'Marks cannot be below 0.'], max: [100, 'Marks cannot be above 100.'] }
+}, { _id: false });
+
 const studentSchema = new mongoose.Schema({
-  // Unique identification key
-  studentID: { type: String, required: true, unique: true },
-  firstname: { type: String, required: true },
-  surname: { type: String, required: true },
-  address: { type: String, default: '' },
-  gender: { type: String, default: 'Female' },
-  dob: { type: String, default: '' },
-  mobile: { type: String, default: '' },
-  email: { type: String, default: '' },
+  studentID: { type: String, required: [true, 'Student ID is required.'], unique: true, trim: true },
+  firstname: { type: String, required: [true, 'Firstname is required.'], trim: true },
+  surname: { type: String, required: [true, 'Surname is required.'], trim: true },
+  address: { type: String, default: '', trim: true },
+  gender: { type: String, enum: ['Female', 'Male', 'Other'], default: 'Female' },
+  dob: { type: String, default: '', trim: true },
+  mobile: { type: String, default: '', trim: true },
+  email: { type: String, default: '', trim: true },
 
-  // Nested guardian info object
-  guidance: {
-    relation: { type: String, default: '' },
+  // Guardian details (the form calls this "Guidance / Guardian")
+  guardian: {
+    relation: { type: String, default: 'Father' },
     firstname: { type: String, default: '' },
     surname: { type: String, default: '' },
     address: { type: String, default: '' },
@@ -22,7 +26,7 @@ const studentSchema = new mongoose.Schema({
     email: { type: String, default: '' }
   },
 
-  // Academic Course Details
+  // Academic course details
   course: { type: String, default: '' },
   courseCode: { type: String, default: '' },
   faculty: { type: String, default: '' },
@@ -30,18 +34,32 @@ const studentSchema = new mongoose.Schema({
   programLeader: { type: String, default: '' },
   courseTutor: { type: String, default: '' },
 
-  // Subject marks stored as an array of objects
-  subjects: [{
-    name: String,
-    score: Number
-  }],
+  // Student status dropdowns
+  status: {
+    home: { type: Boolean, default: true },
+    oversea: { type: Boolean, default: false },
+    accommodation: { type: Boolean, default: true },
+    exchange: { type: Boolean, default: false },
+    scholarship: { type: Boolean, default: true }
+  },
 
-  // Computed summary metrics
+  subjects: [subjectSchema],
+
+  // Always computed on the server from `subjects` - never trusted from the client
   totalScore: { type: Number, default: 0 },
   average: { type: Number, default: 0 },
   ranking: { type: String, default: 'Pending' },
 
   createdAt: { type: Date, default: Date.now }
+});
+
+// Recalculate before every validation/save.
+// (Mongoose 9 hooks don't take `next` - a plain function is enough.)
+studentSchema.pre('validate', function () {
+  const { totalScore, average, ranking } = summarize(this.subjects);
+  this.totalScore = totalScore;
+  this.average = average;
+  this.ranking = ranking;
 });
 
 module.exports = mongoose.model('Student', studentSchema);

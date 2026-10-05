@@ -5,15 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Student Database Management System</title>
   <link rel="stylesheet" href="style.css">
+  <script>if (!localStorage.getItem('token')) location.replace('/login.html');</script>
 </head>
 <body>
 
   <!-- Top Navigation Header -->
   <header class="app-header">
     <h1>🎓 Student Database Management System</h1>
+    <div class="header-user">
+      <span id="userName"></span>
+      <button type="button" id="btnLogout" class="btn-logout">Logout</button>
+    </div>
   </header>
 
   <div class="main-container">
+    <div id="message" class="message" role="status" hidden></div>
+
     <form id="studentForm" class="dashboard-grid">
       <!-- Hidden input to store MongoDB ID during edits -->
       <input type="hidden" id="recordMongoId">
@@ -92,14 +99,14 @@
       <div class="column">
         <fieldset class="panel">
           <legend>Subject Marks (Out of 100)</legend>
-          <div class="subject-row"><span>1. Visual C++</span><input type="number" class="subject-score" data-name="Visual C++" value="98" min="0" max="100"></div>
-          <div class="subject-row"><span>2. Spreadsheet</span><input type="number" class="subject-score" data-name="Spreadsheet" value="94" min="0" max="100"></div>
-          <div class="subject-row"><span>3. System Analysis</span><input type="number" class="subject-score" data-name="System Analysis" value="87" min="0" max="100"></div>
-          <div class="subject-row"><span>4. Artificial Intel.</span><input type="number" class="subject-score" data-name="Artificial Intelligence" value="78" min="0" max="100"></div>
-          <div class="subject-row"><span>5. JavaScript</span><input type="number" class="subject-score" data-name="JavaScript" value="90" min="0" max="100"></div>
-          <div class="subject-row"><span>6. Object Oriented</span><input type="number" class="subject-score" data-name="Object Oriented" value="87" min="0" max="100"></div>
-          <div class="subject-row"><span>7. Cyber Security</span><input type="number" class="subject-score" data-name="Cyber Security" value="93" min="0" max="100"></div>
-          <div class="subject-row"><span>8. Computer Graphics</span><input type="number" class="subject-score" data-name="Computer Graphics" value="87" min="0" max="100"></div>
+          <div class="subject-row"><span>1. Visual C++</span><input type="number" class="subject-score" data-name="Visual C++" min="0" max="100"></div>
+          <div class="subject-row"><span>2. Spreadsheet</span><input type="number" class="subject-score" data-name="Spreadsheet" min="0" max="100"></div>
+          <div class="subject-row"><span>3. System Analysis</span><input type="number" class="subject-score" data-name="System Analysis" min="0" max="100"></div>
+          <div class="subject-row"><span>4. Artificial Intel.</span><input type="number" class="subject-score" data-name="Artificial Intelligence" min="0" max="100"></div>
+          <div class="subject-row"><span>5. JavaScript</span><input type="number" class="subject-score" data-name="JavaScript" min="0" max="100"></div>
+          <div class="subject-row"><span>6. Object Oriented</span><input type="number" class="subject-score" data-name="Object Oriented" min="0" max="100"></div>
+          <div class="subject-row"><span>7. Cyber Security</span><input type="number" class="subject-score" data-name="Cyber Security" min="0" max="100"></div>
+          <div class="subject-row"><span>8. Computer Graphics</span><input type="number" class="subject-score" data-name="Computer Graphics" min="0" max="100"></div>
           
           <hr class="divider">
           
