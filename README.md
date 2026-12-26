@@ -2,10 +2,22 @@
 
 A full-stack web app for managing student records with login, built with Node.js, Express and MongoDB.
 
+**Live demo:** https://student-database-management-system-crkf.onrender.com/
+
+| Demo email | Demo password |
+|---|---|
+| `demo@edupulse.app` | `ViewOnly@2026` |
+
+The demo account is view-only and shows made-up students. The free server sleeps when idle, so the first visit can take about a minute.
+
+![Dashboard](docs/dashboard.png)
+
+![Login page](docs/login.png)
+
 ## Features
 
 - Email/password registration and login (bcrypt + JWT), optional Google sign-in
-- Role-based access: only **admins** can view or change student records
+- Role-based access: **admins** manage records, the demo account only views sample records, other accounts see nothing
 - Add, view, edit and delete students (full CRUD)
 - 8 subject marks per student; total, average and ranking are calculated on the server
 - Plain HTML/CSS/JavaScript frontend served by Express
@@ -29,12 +41,12 @@ Open http://localhost:5000 - you land on the login page.
 | `PORT` | no | Defaults to 5000 |
 | `ADMIN_EMAILS` | no | Comma-separated emails that are always admins |
 | `GOOGLE_CLIENT_ID` | no | Turns on the Google sign-in button |
-| `CORS_ORIGIN` | no | Only if a frontend on another origin calls the API |
+| `DEMO_EMAIL`, `DEMO_PASSWORD` | no | Creates a view-only demo account with made-up students |
 
 ### Who is an admin?
 
 The first account ever registered becomes an admin automatically, as does any email listed in `ADMIN_EMAILS`.
-Everyone else can sign in but sees a "not authorised" message on the dashboard.
+The demo account can view sample records only. Everyone else can sign in but sees a "not authorised" message.
 
 ## Grading
 
@@ -44,7 +56,7 @@ Change the thresholds in `utils/grading.js` (and the matching `rankingFor` in `p
 
 ## API
 
-All `/api/students` routes need `Authorization: Bearer <token>` from an admin account.
+All `/api/students` routes need `Authorization: Bearer <token>`. Changes require an admin; the demo account can only list sample records.
 
 | Method | Route | Description |
 |---|---|---|
@@ -64,6 +76,11 @@ middleware/   authMiddleware.js (JWT + roles), rateLimit.js
 models/       User.js, Student.js
 public/       login.html, index.html, script.js, style.css
 routes/       authRoutes.js, studentRoutes.js
-utils/        grading.js
+utils/        grading.js, demo.js
+docs/         screenshots
 server.js     app entry point
 ```
+
+## Author
+
+Shamini S

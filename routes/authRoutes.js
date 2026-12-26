@@ -18,7 +18,7 @@ const adminEmails = () =>
 // Listed in ADMIN_EMAILS, or the very first account ever created, becomes admin. Otherwise student.
 async function roleFor(email) {
   if (adminEmails().includes(email)) return 'admin';
-  return (await User.countDocuments()) === 0 ? 'admin' : 'student';
+  return (await User.countDocuments({ role: { $ne: 'demo' } })) === 0 ? 'admin' : 'student';
 }
 
 const signToken = user =>

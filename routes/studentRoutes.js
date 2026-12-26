@@ -5,9 +5,12 @@ const auth = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-// CHANGED: Instead of forcing admin for everything globally, 
-// we only enforce standard authentication globally using `auth`.
-router.use(auth);
+// Every route needs a login. Admins manage all records; the demo account
+// can only view the sample records; other accounts get no access.
+router.use(auth, (req, res, next) => {
+  if (['admin', 'demo'].includes(req.user.role)) return next();
+  res.status(403).json({ message: 'Your account is not authorised to view student records.' });
+});
 
 const TEXT_FIELDS = [
   'studentID', 'firstname', 'surname', 'address', 'gender', 'dob', 'mobile', 'email',
@@ -63,17 +66,18 @@ function checkId(req, res, next) {
   next();
 }
 
-// List all students (newest first) - Accessible by any logged-in user
+// List students (newest first). The demo account sees sample records only
 router.get('/', async (req, res) => {
   try {
-    res.json(await Student.find().sort({ createdAt: -1 }));
+    const filter = req.user.role === 'demo' ? { isDemo: true } : {};
+    res.json(await Student.find(filter).sort({ createdAt: -1 }));
   } catch (err) {
     handleError(res, err);
   }
 });
 
-// Add a student - Accessible by any logged-in user
-router.post('/', async (req, res) => {
+// Add a student (admin only)
+router.post('/', auth.requireAdmin, async (req, res) => {
   try {
     const student = new Student(pickStudent(req.body));
     await student.save();
@@ -83,8 +87,8 @@ router.post('/', async (req, res) => {
   }
 });
 
-// Update a student - Accessible by any logged-in user
-router.put('/:id', checkId, async (req, res) => {
+// Update a student (admin only)
+router.put('/:id', auth.requireAdmin, checkId, async (req, res) => {
   try {
     const student = await Student.findById(req.params.id);
     if (!student) return res.status(404).json({ message: 'Student not found.' });
@@ -97,8 +101,8 @@ router.put('/:id', checkId, async (req, res) => {
   }
 });
 
-// Delete a student - Accessible by any logged-in user
-router.delete('/:id', checkId, async (req, res) => {
+// Delete a student (admin only)
+router.delete('/:id', auth.requireAdmin, checkId, async (req, res) => {
   try {
     const deleted = await Student.findByIdAndDelete(req.params.id);
     if (!deleted) return res.status(404).json({ message: 'Student not found.' });

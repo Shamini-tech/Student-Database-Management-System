@@ -50,6 +50,9 @@ const studentSchema = new mongoose.Schema({
   average: { type: Number, default: 0 },
   ranking: { type: String, default: 'Pending' },
 
+  // Sample records that the public demo account may see
+  isDemo: { type: Boolean, default: false },
+
   createdAt: { type: Date, default: Date.now }
 });
 

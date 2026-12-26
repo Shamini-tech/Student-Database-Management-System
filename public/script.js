@@ -143,6 +143,7 @@
 
   // ---- Records table ----------------------------------------------------
   let students = [];
+  let isAdmin = false;
 
   function cell(text) {
     const td = document.createElement('td');
@@ -179,7 +180,7 @@
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'btn-edit';
-      edit.textContent = 'Edit';
+      edit.textContent = isAdmin ? 'Edit' : 'View';
       edit.addEventListener('click', () => fillForm(s));
 
       const del = document.createElement('button');
@@ -188,7 +189,8 @@
       del.textContent = 'Delete';
       del.addEventListener('click', () => deleteStudent(s));
 
-      actions.append(edit, del);
+      actions.append(edit);
+      if (isAdmin) actions.append(del);
       tr.appendChild(actions);
       body.appendChild(tr);
     });
@@ -249,10 +251,17 @@
       const me = await api('/auth/me');
       $('userName').textContent = me.name;
 
-      if (me.role !== 'admin') {
-        showMessage('Your account is not authorised to manage student records. Ask an administrator to grant access.', 'error', true);
+      isAdmin = me.role === 'admin';
+      if (!isAdmin) {
         $('studentForm').querySelectorAll('input, select, button').forEach(el => { el.disabled = true; });
-        return;
+        document.querySelector('.button-bar').style.display = 'none';
+        // Grey example text would look like real values on a read-only record
+        $('studentForm').querySelectorAll('input').forEach(el => { el.placeholder = ''; });
+        if (me.role !== 'demo') {
+          showMessage('Your account is not authorised to view student records. Ask an administrator to grant access.', 'error', true);
+          return;
+        }
+        showMessage('View-only demo with made-up students. Click View on a record to see its details.', 'success', true);
       }
       await loadStudents();
     } catch (err) {
